@@ -11,7 +11,6 @@ on:
       - 'tests/**'
       - 'triggers/**'
       - 'terraform/**'
-      - 'terraform-backend.hcl'
 
 permissions:
   id-token: write
