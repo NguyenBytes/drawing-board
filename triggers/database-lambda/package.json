@@ -1,0 +1,21 @@
+{
+  "name": "database-lambda",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "zip": "rm -f database-lambda.zip && zip -rq database-lambda.zip index.js d1-config.js package.json package-lock.json node_modules",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@aws-sdk/client-ssm": "^3.1197.0",
+    "cloudflare": "^7.5.0"
+  },
+  "engines": {
+    "node": "26.x"
+  }
+}
