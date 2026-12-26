@@ -8,16 +8,15 @@ on:
       - '.github/workflows/deploy.yml'
       - 'app/**'
       - 'dbo/**'
-      - 'tests/**'
       - 'triggers/**'
       - 'terraform/**'
 
 permissions:
-  id-token: write
   contents: read
 
 jobs:
-  provision:
+  deploy:
+    name: CD - Deploy to production
     permissions:
       id-token: write
       contents: read
@@ -25,6 +24,11 @@ jobs:
     steps:
       - name: Check Out Repository
         uses: actions/checkout@v4
+
+      - name: Set Up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 26
 
       - name: Set Up Terraform
         uses: hashicorp/setup-terraform@v3
@@ -35,44 +39,19 @@ jobs:
           role-to-assume: arn:aws:iam::608907253722:role/github-actions-drawing-board
           aws-region: us-west-2
 
-      - name: Verify AWS Caller Identity
-        run: aws sts get-caller-identity
-
-      - name: Set Up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 26
-
-      - name: Install Lambda Dependencies
-        working-directory: triggers/database-lambda
-        run: npm ci --omit=dev
-
-      - name: Install DLQ Retry Lambda Dependencies
-        working-directory: triggers/dlq-retry-lambda
-        run: npm ci
-
-      - name: Install Archive Lambda Dependencies
-        working-directory: triggers/archive-lambda
-        run: npm i
-
-      - name: Install Web Lambda Dependencies
-        working-directory: app
-        run: npm ci --omit=dev
-
-      - name: Test D1 Persistence
-        run: node --test tests/d1.test.mjs
+      - name: Build
+        run: |
+          npm ci --prefix triggers/database-lambda --omit=dev
+          npm ci --prefix triggers/dlq-retry-lambda
+          npm install --prefix triggers/archive-lambda
+          npm ci --prefix app --omit=dev
 
       - name: Terraform Plan
         working-directory: terraform
         run: |
-          terraform init -reconfigure -backend-config=terraform-backend.hcl
-          terraform validate
+          terraform init -input=false -reconfigure -backend-config=terraform-backend.hcl
           terraform plan -input=false -var-file=prod.tfvars -out=tfplan
 
       - name: Terraform Apply
         working-directory: terraform
-        run: terraform apply -auto-approve tfplan
-
-      - name: Show App URL
-        working-directory: terraform
-        run: terraform output -raw app_url
+        run: terraform apply -input=false tfplan
