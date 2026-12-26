@@ -28,21 +28,9 @@ output "dlq_retry_lambda_name" {
   value       = module.dlq_retry.function_name
 }
 
-output "app_runtime_aws_access_key_id" {
-  description = "AWS access key ID for the prod app runtime user."
-  value       = aws_iam_access_key.app_runtime.id
-  sensitive   = true
-}
-
-output "app_runtime_aws_secret_access_key" {
-  description = "AWS secret access key for the prod app runtime user."
-  value       = aws_iam_access_key.app_runtime.secret
-  sensitive   = true
-}
-
-output "app_runtime_iam_user_name" {
-  description = "IAM user name for the prod app runtime identity."
-  value       = aws_iam_user.app_runtime.name
+output "app_url" {
+  description = "Public HTTPS endpoint serving the drawing board and its API."
+  value       = "https://${aws_lambdaweb_function_endpoint.web.domain_name}"
 }
 
 output "grafana_aws_access_key_id" {

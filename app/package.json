@@ -1,0 +1,24 @@
+{
+  "name": "drawing-board",
+  "version": "1.0.0",
+  "description": "",
+  "type": "module",
+  "main": "index.js",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env index.js",
+    "dev": "node --env-file-if-exists=.env --watch index.js",
+    "test": "echo \"No tests yet\""
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@aws-sdk/client-sqs": "^3.1048.0",
+    "@aws-sdk/client-ssm": "^3.1197.0",
+    "cloudflare": "^7.5.0",
+    "express": "^5.2.1"
+  },
+  "engines": {
+    "node": "26.x"
+  }
+}

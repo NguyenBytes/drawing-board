@@ -45,3 +45,6 @@ terraform/backend.local.hcl
 cert
 
 github-actions-iam-policy.json
+
+# Nonsecret production identifiers used by CI
+!/terraform/prod.tfvars
