@@ -32,20 +32,3 @@ output "app_url" {
   description = "Public HTTPS endpoint serving the drawing board and its API."
   value       = "https://${aws_lambdaweb_function_endpoint.web.domain_name}"
 }
-
-output "grafana_aws_access_key_id" {
-  description = "AWS access key ID for the self-hosted Grafana identity."
-  value       = aws_iam_access_key.grafana.id
-  sensitive   = true
-}
-
-output "grafana_aws_secret_access_key" {
-  description = "AWS secret access key for the self-hosted Grafana identity."
-  value       = aws_iam_access_key.grafana.secret
-  sensitive   = true
-}
-
-output "grafana_database_lambda_logs_role_arn" {
-  description = "Role Grafana assumes to read database Lambda CloudWatch logs."
-  value       = aws_iam_role.grafana_database_lambda_logs.arn
-}
