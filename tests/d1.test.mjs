@@ -7,7 +7,6 @@ import test from "node:test";
 test("D1 squares persistence and Lambda retries", async (t) => {
   const database = new DatabaseSync(":memory:");
   database.exec(readFileSync(new URL("../dbo/tables.sql", import.meta.url), "utf8"));
-  database.exec(readFileSync(new URL("../dbo/migrations/001-squares-coordinates.sql", import.meta.url), "utf8"));
   const originalFetch = globalThis.fetch;
   const originalEnvironment = { ...process.env };
   Object.assign(process.env, {
@@ -39,27 +38,31 @@ test("D1 squares persistence and Lambda retries", async (t) => {
   try {
     const { handler } = await import("../triggers/database-lambda/index.js");
     const { SquareModel } = await import("../app/models/square.js");
-    const readSquares = async (x, y) => {
-      const [rows, error] = await SquareModel.get(x, y);
+    const readSquares = async (col, row) => {
+      const [rows, error] = await SquareModel.get(col, row);
       assert.equal(error, null);
       return rows;
     };
     const write = (method, data) => handler({ method, body: { data } });
-    await t.test("tile blobs merge, erase and read by exact tile coordinates", async () => {
-      const cell = { x: 9, y: 8, col: 9, row: 9, color: "#123456" };
-      assert.equal((await write("POST", [cell])).statusCode, 200);
-      assert.equal((await write("PUT", [{ ...cell, col: 0, row: 0, color: "#abcdef" }])).statusCode, 200);
-      const [tile] = await readSquares(9, 8);
-      assert.equal(tile.colors.length, 100);
-      assert.equal(tile.colors[0], "#abcdef");
-      assert.equal(tile.colors[99], "#123456");
-      assert.deepEqual(await readSquares(8, 8), []);
-      assert.equal((await readSquares(null, null)).length, 1);
+    await t.test("local cells are independent across squares", async () => {
+      const cell = { col: 3, row: 4, x: 1, y: 2, color: "#123456" };
+      const adjacent = { ...cell, x: 2 };
+      const other = { ...cell, col: 5 };
+      const updated = { ...cell, color: "#abcdef" };
+      assert.equal((await write("POST", [cell, adjacent, other])).statusCode, 200);
+      assert.equal((await write("PUT", [updated])).statusCode, 200);
+      assert.equal((await readSquares(null, null)).length, 2);
+      assert.deepEqual(await readSquares(3, 4), [
+        { col: 3, row: 4, colors: { "1,2": updated.color, "2,2": adjacent.color } },
+      ]);
       assert.equal((await write("DELETE", [cell])).statusCode, 200);
-      const [updated] = await readSquares(9, 8);
-      assert.equal(updated.colors[99], null);
-      assert.equal(updated.colors[0], "#abcdef");
-      assert.deepEqual(batchSizes, [1, 1, 1]);
+      assert.deepEqual(await readSquares(3, 4), [{ col: 3, row: 4, colors: { "2,2": adjacent.color } }]);
+      await write("DELETE", [adjacent]);
+      assert.deepEqual(await readSquares(3, 4), []);
+      assert.deepEqual(await readSquares(5, 4), [{ col: 5, row: 4, colors: { "1,2": other.color } }]);
+      await write("POST", [cell]);
+      assert.deepEqual(await readSquares(3, 4), [{ col: 3, row: 4, colors: { "1,2": cell.color } }]);
+      assert.deepEqual(batchSizes, [2, 1, 1, 1, 1]);
     });
     await t.test("invalid cell indices are rejected", async () => {
       const result = await write("POST", [{ x: 0, y: 1, col: 10, row: 0, color: "#000000" }]);

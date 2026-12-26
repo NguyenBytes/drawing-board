@@ -69,9 +69,11 @@ Use Node.js 26 for the web app and all trigger functions. For local web developm
 
 ## D1 storage
 
-D1 stores one `squares` row per occupied or edited tile. Tile coordinates `x` and `y` range from 0 to 9, and `color_blob` is a row-major array of 100 colors or nulls. `GET /api/squares` returns tile objects with `x`, `y`, and `colors`. Add `?x=3&y=4` to read a single tile. Writes queue cell edits with tile coordinates and local `col` and `row` indices. The database Lambda applies each tile's edits in a single SQL statement, and erasing sets the affected cells to null.
+D1 stores one row per square, up to 100 rows. Each stroke sends edits with square coordinates (`col`, `row`), local coordinates (`x`, `y`), and a hex color for drawing. All coordinates range from 0 to 9. The database Lambda groups edits by square and applies one atomic SQLite `json_patch` per square. Erasing removes keys from `color_blob`. For edits to the same cell, the last write applied by D1 wins.
 
-For a new database, execute `dbo/tables.sql`. For the former per-pixel `squares` table, pause app writes and process the old SQS jobs before applying `dbo/migrations/002-tile-blobs.sql`. The migration keeps the original rows in `squares_legacy` and uses the latest mark when multiple legacy coordinates map to one cell. Deploy the app and database Lambda together before reopening writes. Terraform expects the schema to exist and does not run D1 migrations.
+`GET /api/squares` returns nonempty squares such as `{"col":3,"row":4,"colors":{"1,2":"#123456"}}`. Add `?col=3&row=4` to load one square.
+
+Run `dbo/tables.sql` in D1 to create the `squares` table and its unique index on `(col, row)`. Terraform expects the schema to exist before deployment.
 
 Create a standard `SecureString` named `/nguyenbytes/gridsketching` in `us-west-2`, using the default `aws/ssm` key. Store only the plain scoped Cloudflare D1 API token as its value. Fill in the two nonsecret IDs in `terraform/prod.tfvars` before deploying. Both Lambdas fetch and decrypt the value on first D1 use and cache it for the lifetime of the execution environment. New environments pick up rotated credentials. The GitHub deployment role can read this specific path, but the workflow does not use that permission. For local execution, if `D1_TOKEN_PARAMETER` is unset, the app reads the three D1 fields directly from environment variables.
 

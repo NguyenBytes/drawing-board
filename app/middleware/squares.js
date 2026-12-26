@@ -33,15 +33,15 @@ function validateEdits(body, method) {
 }
 
 squares.get("/", async (req, res) => {
-  if ([req.query.x, req.query.y].some((value) =>
+  if ([req.query.col, req.query.row].some((value) =>
     value != null && (typeof value !== "string" || !/^[0-9]$/.test(value)))) {
     return res.status(400).json({ error: "Tile coordinates must be from 0 to 9" });
   }
 
-  const x = req.query.x == null ? null : Number(req.query.x);
-  const y = req.query.y == null ? null : Number(req.query.y);
+  const col = req.query.col == null ? null : Number(req.query.col);
+  const row = req.query.row == null ? null : Number(req.query.row);
 
-  const [rows, error] = await SquareModel.get(x, y);
+  const [rows, error] = await SquareModel.get(col, row);
   if (error) return requestFailure(res, error);
   res.json({ success: true, count: rows.length, data: rows });
 });

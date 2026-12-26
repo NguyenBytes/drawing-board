@@ -2,7 +2,6 @@ export class DrawingController {
   constructor(model, view) {
     this.model = model;
     this.view = view;
-    this.urlParams = null;
   }
 
   async init() {
@@ -14,14 +13,13 @@ export class DrawingController {
 
   parseURLParams() {
     const queryString = window.location.search;
-    this.urlParams = new URLSearchParams(queryString);
+    const params = new URLSearchParams(queryString);
+    this.tileCol = params.get('col') ?? params.get('x');
+    this.tileRow = params.get('row') ?? params.get('y');
   }
 
   async loadGrid() {
-    const x = this.urlParams.get('x');
-    const y = this.urlParams.get('y');
-
-    const [gridData, error] = await this.model.fetchGrid(x, y);
+    const [gridData, error] = await this.model.fetchGrid(this.tileCol, this.tileRow);
     if (error) {
       console.error('Error loading grid:', error);
       return;
@@ -54,24 +52,22 @@ export class DrawingController {
 
       const coords = this.view.getCanvasCoordinates(event);
 
-      const col = coords.flooredX / this.view.square;
-      const row = coords.flooredY / this.view.square;
-      if (col < 0 || col >= 10 || row < 0 || row >= 10) return;
+      const x = coords.flooredX / this.view.square;
+      const y = coords.flooredY / this.view.square;
+      if (x < 0 || x >= 10 || y < 0 || y >= 10) return;
 
       if (this.view.hasLocationChanged(coords.flooredX, coords.flooredY)) {
         this.view.updateMouseLocation(coords.flooredX, coords.flooredY);
         this.view.drawSquare(coords.flooredX, coords.flooredY, this.model.getColor());
 
-        this.model.addToStroke(col, row, this.model.getColor());
+        this.model.addToStroke(x, y, this.model.getColor());
       }
     };
     this.view.bindPointerMove(drawCell);
 
     this.view.bindPointerUp(async () => {
-      const x = parseInt(this.urlParams.get('x'));
-      const y = parseInt(this.urlParams.get('y'));
       this.model.setDrawing(false);
-      const [, error] = await this.model.saveStroke(x, y);
+      const [, error] = await this.model.saveStroke(Number(this.tileCol), Number(this.tileRow));
       if (error) console.error('Error saving stroke:', error);
     });
 
@@ -94,7 +90,7 @@ export class DrawingController {
 
     this.view.bindClearClick(async () => {
       const [, error] = await this.model.clearGrid(
-        Number(this.urlParams.get('x')), Number(this.urlParams.get('y'))
+        Number(this.tileCol), Number(this.tileRow)
       );
       if (error) {
         console.error('Error clearing grid:', error);

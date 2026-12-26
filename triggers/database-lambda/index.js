@@ -19,38 +19,32 @@ async function queryD1(batch) {
 const isIndex = (value) => Number.isInteger(value) && value >= 0 && value < 10;
 
 async function writeCells(edits, deleting) {
-  const tiles = new Map();
-  for (const { x, y, col, row, color } of edits) {
-    const key = y * 10 + x;
-    if (!tiles.has(key)) tiles.set(key, { x, y, patch: {} });
-    tiles.get(key).patch[row * 10 + col] = deleting ? null : color;
+  const patches = new Map();
+  for (const { col, row, x, y, color } of edits) {
+    const key = row * 10 + col;
+    if (!patches.has(key)) patches.set(key, { col, row, patch: {} });
+    patches.get(key).patch[`${x},${y}`] = deleting ? null : color;
   }
 
-  const batch = [...tiles.values()].map(({ x, y, patch }) => {
-    const colors = Array(100).fill(null);
-    Object.assign(colors, patch);
+  // Apply patches to the current row in SQLite. Erasing an absent square is a no-op.
+  const batch = Array.from(patches.values(), ({ col, row, patch }) => {
+    const json = JSON.stringify(patch);
+    if (deleting) {
+      return {
+        sql: `UPDATE squares SET color_blob = json_patch(color_blob, ?),
+                date_updated = CURRENT_TIMESTAMP
+              WHERE col = ? AND row = ?`,
+        params: [json, String(col), String(row)],
+      };
+    }
     return {
-      // Merge against the current row inside SQLite so concurrent edits to
-      // different cells never overwrite each other with a stale tile.
-      sql: `INSERT INTO squares (x, y, color_blob) VALUES (?, ?, ?)
-        ON CONFLICT (x, y) DO UPDATE SET
-          color_blob = (
-            SELECT json_group_array(color) FROM (
-              SELECT CASE
-                WHEN json_type(?, '$."' || cell.key || '"') IS NOT NULL
-                THEN json_extract(?, '$."' || cell.key || '"')
-                ELSE cell.value
-              END AS color
-              FROM json_each(squares.color_blob) AS cell
-              ORDER BY cell.key
-            )
-          ),
-          date_updated = CURRENT_TIMESTAMP,
-          date_deleted = NULL`,
-      params: [String(x), String(y), JSON.stringify(colors), JSON.stringify(patch), JSON.stringify(patch)],
+      sql: `INSERT INTO squares (col, row, color_blob) VALUES (?, ?, ?)
+            ON CONFLICT (col, row) DO UPDATE SET
+              color_blob = json_patch(squares.color_blob, excluded.color_blob),
+              date_updated = CURRENT_TIMESTAMP`,
+      params: [String(col), String(row), json],
     };
   });
-
   await queryD1(batch);
   return edits.length;
 }

@@ -1,3 +1,4 @@
+import { cellsInSquares } from "../../lib/cells.js";
 import { requestJSON } from "../../lib/http.js";
 
 export class DrawingModel {
@@ -9,18 +10,19 @@ export class DrawingModel {
     this.drawing = false;
   }
 
-  async fetchGrid(x, y) {
-    const [data, error] = await requestJSON(`/api/squares?x=${x}&y=${y}`);
+  async fetchGrid(col, row) {
+    const [data, error] = await requestJSON(`/api/squares?col=${col}&row=${row}`);
     if (error) return [null, error];
-    this.grid = data.data[0]?.colors ?? Array(100).fill(null);
+    this.grid = Array(100).fill(null);
+    for (const { x, y, color } of cellsInSquares(data.data)) this.grid[y * 10 + x] = color;
     return [this.grid, null];
   }
 
-  async saveStroke(x, y) {
+  async saveStroke(col, row) {
     const stroke = this.stroke;
     const strokeLength = stroke.length;
-    const cells = new Map(stroke.map((cell) => [cell.row * 10 + cell.col, cell]));
-    const data = Array.from(cells.values(), (cell) => ({ x, y, ...cell }));
+    const cells = new Map(stroke.map((cell) => [cell.y * 10 + cell.x, cell]));
+    const data = Array.from(cells.values(), (cell) => ({ col, row, ...cell }));
     if (!data.length) return [null, null];
 
     const result = await requestJSON('/api/squares', {
@@ -34,9 +36,9 @@ export class DrawingModel {
     return result;
   }
 
-  async clearGrid(x, y) {
+  async clearGrid(col, row) {
     const data = Array.from({ length: 100 }, (_, index) => ({
-      x, y, col: index % 10, row: Math.floor(index / 10),
+      col, row, x: index % 10, y: Math.floor(index / 10),
     }));
     const result = await requestJSON('/api/squares', {
       method: 'DELETE',
@@ -47,8 +49,8 @@ export class DrawingModel {
     return result;
   }
 
-  addToStroke(col, row, color) {
-    this.stroke.push({ col, row, color });
+  addToStroke(x, y, color) {
+    this.stroke.push({ x, y, color });
   }
 
   setColor(color) {

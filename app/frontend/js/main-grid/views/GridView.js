@@ -1,3 +1,4 @@
+import { cellsInSquares } from "../../lib/cells.js";
 export class GridView {
   constructor() {
     this.board = document.getElementById('canvas');
@@ -33,16 +34,13 @@ export class GridView {
   renderCoordinates(tiles) {
     this.ctx.clearRect(0, 0, this.board.width, this.board.height);
     const cellSize = this.square / 10;
-    for (const { x, y, colors } of tiles) {
-      colors.forEach((color, index) => {
-        if (color === null) return;
-        this.ctx.fillStyle = color;
-        this.ctx.fillRect(
-          x * this.square + (index % 10) * cellSize,
-          y * this.square + Math.floor(index / 10) * cellSize,
-          cellSize, cellSize
-        );
-      });
+    for (const { col, row, x, y, color } of cellsInSquares(tiles)) {
+      this.ctx.fillStyle = color;
+      this.ctx.fillRect(
+        col * this.square + x * cellSize,
+        row * this.square + y * cellSize,
+        cellSize, cellSize
+      );
     }
     this.drawBoard();
   }

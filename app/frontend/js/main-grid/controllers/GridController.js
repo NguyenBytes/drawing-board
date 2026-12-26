@@ -52,7 +52,7 @@ export class GridController {
     const flooredX = Math.floor(x / this.square);
     const flooredY = Math.floor(y / this.square);
 
-    const params = new URLSearchParams({ x: flooredX, y: flooredY });
+    const params = new URLSearchParams({ col: flooredX, row: flooredY });
     const url = new URL('square.html', window.location.href);
     url.search = params.toString();
 

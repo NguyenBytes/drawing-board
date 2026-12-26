@@ -1,16 +1,12 @@
 import { queryD1 } from "../lib/db.js";
 import { enqueueCoordinateRequest } from "../lib/sqs.js";
 
-function fromRow({ x, y, color_blob }) {
-  return { x, y, colors: JSON.parse(color_blob) };
-}
-
 export class SquareModel {
-  static async get(x, y) {
-    let sql = `SELECT x, y, color_blob FROM squares WHERE date_deleted IS NULL`;
+  static async get(col, row) {
+    let sql = `SELECT col, row, color_blob FROM squares WHERE color_blob <> '{}'`;
     const params = [];
 
-    for (const [axis, value] of [["x", x], ["y", y]]) {
+    for (const [axis, value] of [["col", col], ["row", row]]) {
       if (value != null) {
         sql += ` AND ${axis} = ?`;
         params.push(value);
@@ -20,7 +16,10 @@ export class SquareModel {
     const [result, error] = await queryD1(sql, params);
     if (error) return [null, error];
     try {
-      return [(result.results ?? []).map(fromRow), null];
+      const squares = result.results.map(({ col, row, color_blob }) => ({
+        col, row, colors: JSON.parse(color_blob),
+      }));
+      return [squares, null];
     } catch (error) {
       return [null, error];
     }
