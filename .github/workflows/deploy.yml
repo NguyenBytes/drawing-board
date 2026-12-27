@@ -46,12 +46,19 @@ jobs:
           npm install --prefix triggers/archive-lambda
           npm ci --prefix app --omit=dev
 
-      - name: Terraform Plan
+      - name: Terraform Plan and Apply
         working-directory: terraform
+        shell: bash
         run: |
+          set -euo pipefail
           terraform init -input=false -reconfigure -backend-config=terraform-backend.hcl
-          terraform plan -input=false -var-file=prod.tfvars -out=tfplan
 
-      - name: Terraform Apply
-        working-directory: terraform
-        run: terraform apply -input=false tfplan
+          # Only the provider reads this token. Never pass it as a Terraform variable.
+          CLOUDFLARE_API_TOKEN=$(aws ssm get-parameter \
+            --name "/nguyenbytes/gridsketching/github-actions/cloudflare-api-token" --with-decryption --query Parameter.Value --output text)
+          [[ -n "$CLOUDFLARE_API_TOKEN" && "$CLOUDFLARE_API_TOKEN" != None ]] || exit 1
+          printf '::add-mask::%s\n' "$CLOUDFLARE_API_TOKEN"
+          export CLOUDFLARE_API_TOKEN
+
+          terraform plan -input=false -var-file=prod.tfvars -out=tfplan
+          terraform apply -input=false tfplan
