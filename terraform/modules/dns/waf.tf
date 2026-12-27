@@ -52,33 +52,6 @@ resource "aws_wafv2_web_acl" "site" {
     }
   }
 
-  # CloudFront's write-enabled method set includes PATCH, which the app never uses.
-  rule {
-    name     = "BlockPatch"
-    priority = 4
-    action {
-      block {}
-    }
-    statement {
-      byte_match_statement {
-        field_to_match {
-          method {}
-        }
-        positional_constraint = "EXACTLY"
-        search_string         = "PATCH"
-        text_transformation {
-          priority = 0
-          type     = "NONE"
-        }
-      }
-    }
-    visibility_config {
-      cloudwatch_metrics_enabled = true
-      metric_name                = "${var.name}-blocked-patch"
-      sampled_requests_enabled   = false
-    }
-  }
-
   visibility_config {
     cloudwatch_metrics_enabled = true
     metric_name                = "${var.name}-cloudfront"

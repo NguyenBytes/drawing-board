@@ -8,6 +8,9 @@ const [listenHost, listenPort] = (
 	process.env.AWS_LAMBDA_HTTP_ENDPOINT || "0.0.0.0:3000"
 ).split(":");
 
+// CloudFront includes PATCH in the method set required for POST, PUT and DELETE.
+app.patch(/.*/, (_req, res) => res.sendStatus(403));
+
 app.use(express.json());
 
 const __filename = fileURLToPath(import.meta.url);
